@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { trpcClient } from "@/lib/trpcClient";
 import { Link } from "wouter";
@@ -396,6 +397,7 @@ export default function VetMockResultPage() {
               Leitura do desempenho e impacto no seu plano
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

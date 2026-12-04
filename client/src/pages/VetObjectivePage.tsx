@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -266,6 +267,7 @@ export default function VetObjectivePage() {
               Configure a régua usada pelo motor estratégico
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -428,6 +429,7 @@ export default function VetDiagnosisPage() {
               Análise por histórico da prova, desempenho pessoal e média dos alunos
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

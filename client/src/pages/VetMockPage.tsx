@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, FileCheck, History, Loader2, Play, RotateCcw, ShieldCheck } from "lucide-react";
@@ -105,7 +106,18 @@ export default function VetMockPage() {
 
   return (
     <div className="vet-theme theme-page min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50 to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 dark:text-slate-100">
-      <header className="border-b bg-white/90 backdrop-blur"><div className="container flex items-center gap-4 py-4"><Link href="/vet"><Button variant="ghost" size="sm"><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Button></Link><div><h1 className="text-xl font-bold">Simulado VET</h1><p className="text-sm text-slate-500">Questões escolhidas e ordenadas exclusivamente pelo backend.</p></div></div></header>
+      <header className="border-b bg-white/90 backdrop-blur">
+        <div className="container flex items-center gap-4 py-4">
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/vet"><ArrowLeft className="mr-2 h-4 w-4" />Voltar</Link>
+          </Button>
+          <div>
+            <h1 className="text-xl font-bold">Simulado VET</h1>
+            <p className="text-sm text-slate-500">Questões escolhidas e ordenadas exclusivamente pelo backend.</p>
+          </div>
+          <HelpMenu className="ml-auto text-foreground" />
+        </div>
+      </header>
       <main className="container space-y-6 py-8">
         {error && <Card className="border-rose-200 bg-rose-50 p-4 text-rose-700">{error}</Card>}
         {!analysis ? <Card className="p-6"><p>Configure seu objetivo VET antes de iniciar um simulado.</p><Link href="/vet/objetivo"><Button className="mt-4">Configurar objetivo</Button></Link></Card> : null}

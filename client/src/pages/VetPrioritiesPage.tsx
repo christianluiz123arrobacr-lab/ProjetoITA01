@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -287,6 +288,7 @@ export default function VetPrioritiesPage() {
               O que estudar primeiro, com motivo explícito e sem horóscopo acadêmico.
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import type { ComponentType } from "react";
 import { Link } from "wouter";
 import {
@@ -199,6 +200,7 @@ export default function SimulatorsPage() {
                 Explore ferramentas interativas de Física, Matemática e Química.
               </p>
             </div>
+            <HelpMenu className="ml-auto text-foreground" />
           </div>
         </header>
 

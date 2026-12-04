@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -524,6 +525,7 @@ export default function ErrorNotebook() {
             </Button>
           </Link>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Caderno de Erros</h1>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

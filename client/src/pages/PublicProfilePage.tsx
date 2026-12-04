@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -1012,6 +1013,7 @@ export default function PublicProfilePage() {
           </Link>
 
           <h1 className="text-2xl font-bold text-slate-900">Perfil do Aluno</h1>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

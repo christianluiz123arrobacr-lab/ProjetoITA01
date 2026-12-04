@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import "./ranking.css";
 import { Link } from "wouter";
@@ -532,6 +533,7 @@ export default function RankingPage() {
           </Link>
 
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Ranking</h1>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

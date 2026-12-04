@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, BarChart3, Star, Loader2, ArrowRight } from "lucide-react";
@@ -298,12 +299,15 @@ export default function VetExamAnalysisPage() {
               dos anos.
             </p>
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/vet">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Voltar ao VET
-            </Link>
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/vet">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Voltar ao VET
+              </Link>
+            </Button>
+            <HelpMenu className="text-foreground" />
+          </div>
         </div>
         <VetModuleNav />
         {query.isFetching && data && <p role="status" className={muted}><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Atualizando análise…</p>}

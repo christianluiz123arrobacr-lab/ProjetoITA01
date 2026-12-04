@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -484,6 +485,7 @@ export default function VetPlanPage() {
               Prioridades, blocos de treino e questões recomendadas
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

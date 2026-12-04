@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { Link } from "wouter";
 import {
   ArrowLeft,
@@ -113,6 +114,7 @@ export default function VetPage() {
               Visão estratégica de treino
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import type { ComponentType } from "react";
@@ -487,6 +488,7 @@ export default function VetQuestionsPage() {
               Questões reais escolhidas pelo novo motor do VET
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 

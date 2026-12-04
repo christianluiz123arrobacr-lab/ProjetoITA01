@@ -417,6 +417,7 @@ function MySubscriptionRoute() {
 
 function PrivateRouter() {
   const [location] = useLocation();
+  const hasPageHelp = /^\/(?:plataforma|banco-(?:de-)?questoes|vet(?:\/[^/]+(?:\/resultado)?)?|ranking|simuladores|progress|caderno-de-erros|perfil(?:\/[^/]+)?)\/?$/.test(location);
   const normalizedLegacyAdminPath = normalizeLegacyAdminPath(location);
   const isAdminRoute = isAdminPath(location);
   const [studentMenuOpen, setStudentMenuOpen] = useState(false);
@@ -443,11 +444,6 @@ function PrivateRouter() {
               : "theme-page min-h-screen bg-slate-50 text-slate-900 transition-[padding] duration-200 dark:bg-slate-950 dark:text-slate-100 md:pl-[76px]"
         }
       >
-        {!isAdminRoute && location !== "/plataforma" && (
-          <div className="flex justify-end px-4 pt-3 sm:px-6">
-            <HelpMenu className="bg-card text-foreground" />
-          </div>
-        )}
         <Suspense
           fallback={
             <div className="flex min-h-[40vh] items-center justify-center text-sm text-slate-500">
@@ -852,6 +848,11 @@ function PrivateRouter() {
             <Route component={NotFound} />
           </Switch>
         </Suspense>
+        {!isAdminRoute && !hasPageHelp && (
+          <footer className="container flex justify-end py-4">
+            <HelpMenu className="bg-card text-foreground" />
+          </footer>
+        )}
       </div>
     </>
   );

@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -955,6 +956,7 @@ export default function Progress() {
             </Button>
           </Link>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Seu Progresso</h1>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 
