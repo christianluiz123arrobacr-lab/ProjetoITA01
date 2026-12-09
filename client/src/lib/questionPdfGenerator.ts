@@ -504,11 +504,12 @@ async function generateQuestionPdfDocument(input: QuestionPdfInput) {
   const footer = () => { pdf.text("projetovetor • lista personalizada", MARGIN, 812, 7.5, false, NAVY); pdf.text(`Página ${pageNumber}`, PAGE_WIDTH - 78, 812, 7.5, false, NAVY); };
   const ensure = (height: number) => { if (y + height > CONTENT_BOTTOM) { footer(); startPage(); } };
 
-  const richText = async (value: string, x: number, width: number, size = 10.5, color = BODY, formulaOnly = false) => {
+  const layoutRichText = (value: string, width: number, size = 10.5) => {
     type Token = { kind: "text"; text: string; width: number } | { kind: "math"; box: MathBox; display: boolean; source: string };
+    const blocks: { height: number; draw?: (x: number, top: number, color: string) => void }[] = [];
     const tokens: Token[] = [];
-    splitPdfMathSegments(value, formulaOnly).forEach(segment => {
-      if (segment.kind === "math") tokens.push({ kind: "math", box: measurePdfMath(segment.value, size), display: segment.display || formulaOnly, source: segment.value });
+    splitPdfMathSegments(value).forEach(segment => {
+      if (segment.kind === "math") tokens.push({ kind: "math", box: measurePdfMath(segment.value, size), display: segment.display, source: segment.value });
       else {
         // Keep normal prose in the largest practical runs. A run ends only at
         // a wrap opportunity or an explicit newline and includes its trailing
@@ -523,18 +524,50 @@ async function generateQuestionPdfDocument(input: QuestionPdfInput) {
       if (!line.length) return;
       const ascent = Math.max(size * 0.82, ...line.map(token => token.kind === "math" ? token.box.baseline : size * 0.82));
       const descent = Math.max(size * 0.25, ...line.map(token => token.kind === "math" ? token.box.height - token.box.baseline : size * 0.25));
-      const lineHeight = ascent + descent + 4; ensure(lineHeight); let cursor = x; const baseline = y + 2 + ascent; let prose = "";
-      const drawProse = () => { if (!prose) return; pdf.text(prose, cursor, baseline, size, false, color); cursor += textWidth(prose, size); prose = ""; };
-      line.forEach(token => {
-        if (token.kind === "text") prose += token.text;
-        else { drawProse(); token.box.draw(pdf, cursor, baseline - token.box.baseline, color); cursor += token.box.width; }
+      const items = line;
+      blocks.push({
+        height: ascent + descent + 4,
+        draw: (x, top, color) => {
+          let cursor = x;
+          const baseline = top + 2 + ascent;
+          let prose = "";
+          const drawProse = () => {
+            if (!prose) return;
+            pdf.text(prose, cursor, baseline, size, false, color);
+            cursor += textWidth(prose, size);
+            prose = "";
+          };
+          for (const token of items) {
+            if (token.kind === "text") prose += token.text;
+            else {
+              drawProse();
+              token.box.draw(pdf, cursor, baseline - token.box.baseline, color);
+              cursor += token.box.width;
+            }
+          }
+          drawProse();
+        },
       });
-      drawProse();
-      y += lineHeight; line = []; used = 0;
+      line = [];
+      used = 0;
     };
     for (const token of tokens) {
-      if (token.kind === "math" && token.display) { flush(); const box = token.box.width > width ? measurePdfMath(token.source, Math.max(6.5, size * width / token.box.width)) : token.box; const height = box.height + 10; ensure(height); box.draw(pdf, x + Math.max(0, (width - box.width) / 2), y + 5, color); y += height; continue; }
-      if (token.kind === "text" && token.text === "\n") { flush(); if (!line.length) y += size * 0.35; continue; }
+      if (token.kind === "math" && token.display) {
+        flush();
+        const box = token.box.width > width
+          ? measurePdfMath(token.source, Math.max(6.5, size * width / token.box.width))
+          : token.box;
+        blocks.push({
+          height: box.height + 10,
+          draw: (x, top, color) => box.draw(pdf, x + Math.max(0, (width - box.width) / 2), top + 5, color),
+        });
+        continue;
+      }
+      if (token.kind === "text" && token.text === "\n") {
+        flush();
+        blocks.push({ height: size * 0.35 });
+        continue;
+      }
       const tokenWidth = token.kind === "text" ? token.width : token.box.width;
       if (line.length && used + tokenWidth > width) {
         // Trailing whitespace belongs to the previous run visually, but it
@@ -549,39 +582,139 @@ async function generateQuestionPdfDocument(input: QuestionPdfInput) {
       line.push(token); used += token.kind === "text" ? token.width : token.box.width;
     }
     flush();
+    return { blocks, height: blocks.reduce((height, block) => height + block.height, 0) };
   };
 
-  const drawQuestionImage = async (url: string | undefined, maxWidth: number, maxHeight: number, x: number) => {
+  const drawBlocks = (layout: ReturnType<typeof layoutRichText>, x: number, color = BODY) => {
+    for (const block of layout.blocks) {
+      ensure(block.height);
+      block.draw?.(x, y, color);
+      y += block.height;
+    }
+  };
+
+  const layoutImage = async (url: string | undefined, maxWidth: number, maxHeight: number) => {
     const image = await resource(() => loadPdfImage(url));
-    if (!image) { ensure(18); pdf.text("Imagem indisponível", x, y + 11, 8.5, false, "#64748b"); y += 18; return; }
-    const fitted = fitPdfImage(image.width, image.height, maxWidth, maxHeight); ensure(fitted.height + 8); pdf.addImage(image, x, y, fitted.width, fitted.height); y += fitted.height + 8;
+    if (!image) return {
+      height: 18,
+      draw: (x: number, top: number) => pdf.text("Imagem indisponível", x, top + 11, 8.5, false, "#64748b"),
+    };
+    const fitted = fitPdfImage(image.width, image.height, maxWidth, maxHeight);
+    return {
+      height: fitted.height + 8,
+      draw: (x: number, top: number) => pdf.addImage(image, x, top, fitted.width, fitted.height),
+    };
   };
 
-  startPage(); ensure(55); pdf.rect(MARGIN, y - 5, PAGE_WIDTH - MARGIN * 2, 45, "#e8f7f8"); pdf.text("Filtros aplicados", MARGIN + 10, y + 10, 8.5, true, NAVY); y += 22; await richText(input.filterSummary, MARGIN + 10, PAGE_WIDTH - MARGIN * 2 - 20, 8.5, "#29465e"); y += 12;
+  const contentWidth = PAGE_WIDTH - MARGIN * 2;
+  const usableHeight = CONTENT_BOTTOM - CONTENT_TOP;
+  const resolutionHeight = QUESTION_PDF_LAYOUT.resolutionSpaceHeight;
+
+  startPage();
+  pdf.rect(MARGIN, y - 5, contentWidth, 45, "#e8f7f8");
+  pdf.text("Filtros aplicados", MARGIN + 10, y + 10, 8.5, true, NAVY);
+  y += 22;
+  drawBlocks(layoutRichText(input.filterSummary, contentWidth - 20, 8.5), MARGIN + 10, "#29465e");
+  y += 12;
   for (let index = 0; index < input.questions.length; index += 1) {
     const question = input.questions[index];
-    const statementHeight = groupRichQuestionContent(buildQuestionRichContent(question)).reduce((height, group) => height + (group.type === "image" ? QUESTION_PDF_LAYOUT.statementImageMaxHeight + 8 : estimatePdfRichTextHeight(serializeRichQuestionText(group.nodes), PAGE_WIDTH - MARGIN * 2)), 0);
-    const alternativesHeight = question.options.reduce((height, option) => height + estimatePdfRichTextHeight(option.text ?? "", PAGE_WIDTH - MARGIN * 2 - 29, 10) + 16 + (option.imageUrl ? QUESTION_PDF_LAYOUT.optionImageMaxHeight + 8 : 0), 0);
-    const minimumQuestionHeight = 43 + statementHeight + alternativesHeight + QUESTION_PDF_LAYOUT.resolutionSpaceHeight;
-    const codeLines = wrapQuestionCode(question.codigo, PAGE_WIDTH - MARGIN * 2, value => textWidth(value, 8.5));
-    ensure(Math.min(minimumQuestionHeight + codeLines.length * 14, CONTENT_BOTTOM - CONTENT_TOP)); pdf.text(`${index + 1}.`, MARGIN, y + 12, 12, true, NAVY); y += 20;
-    for (const line of codeLines) { ensure(14); pdf.text(line, MARGIN, y + 10, 8.5, false, "#52677b"); y += 14; }
-    let tagX = MARGIN; for (const tag of getQuestionPdfTags(question)) { const label = tag.toUpperCase(); const tagWidth = Math.min(textWidth(label, 7, true) + 12, 145); if (tagX + tagWidth > PAGE_WIDTH - MARGIN) { tagX = MARGIN; y += 17; } pdf.rect(tagX, y, tagWidth, 14, "#dff5f7"); pdf.text(label, tagX + 6, y + 10, 7, true, NAVY); tagX += tagWidth + 5; } y += 23;
+    const statement = [];
     for (const group of groupRichQuestionContent(buildQuestionRichContent(question))) {
-      if (group.type === "image") { await drawQuestionImage(group.url, QUESTION_PDF_LAYOUT.statementImageMaxWidth, QUESTION_PDF_LAYOUT.statementImageMaxHeight, MARGIN); if (group.caption) await richText(group.caption, MARGIN, PAGE_WIDTH - MARGIN * 2, 8.5, "#52677b"); }
-      else await richText(serializeRichQuestionText(group.nodes), MARGIN, PAGE_WIDTH - MARGIN * 2);
+      if (group.type === "image") {
+        const image = await layoutImage(group.url, QUESTION_PDF_LAYOUT.statementImageMaxWidth, QUESTION_PDF_LAYOUT.statementImageMaxHeight);
+        const caption = layoutRichText(group.caption ?? "", contentWidth, 8.5);
+        statement.push({ image, text: caption, height: image.height + caption.height });
+      } else {
+        const text = layoutRichText(serializeRichQuestionText(group.nodes), contentWidth);
+        statement.push({ image: null, text, height: text.height });
+      }
+    }
+    const alternatives = [];
+    for (const option of question.options) {
+      const text = layoutRichText(option.text ?? "", contentWidth - 29, 10);
+      const image = option.imageUrl
+        ? await layoutImage(option.imageUrl, QUESTION_PDF_LAYOUT.optionImageMaxWidth, QUESTION_PDF_LAYOUT.optionImageMaxHeight)
+        : null;
+      const bodyHeight = (text.height || 15) + (image?.height ?? 0);
+      const padding = Math.max(0, 18 - bodyHeight) + 6;
+      alternatives.push({ label: option.label, text, image, padding, height: bodyHeight + padding });
+    }
+
+    const codeLines = wrapQuestionCode(question.codigo, contentWidth, value => textWidth(value, 8.5));
+    let tagX = MARGIN;
+    let tagTop = 0;
+    const tags = getQuestionPdfTags(question).map(tag => {
+      const label = tag.toUpperCase();
+      const width = Math.min(textWidth(label, 7, true) + 12, 145);
+      if (tagX + width > PAGE_WIDTH - MARGIN) {
+        tagX = MARGIN;
+        tagTop += 17;
+      }
+      const placement = { label, width, x: tagX, top: tagTop };
+      tagX += width + 5;
+      return placement;
+    });
+    const headingHeight = 43 + codeLines.length * 14 + tagTop;
+    const alternativesHeight = alternatives.reduce((height, option) => height + option.height, 0);
+    const statementHeight = statement.reduce((height, group) => height + group.height, 0);
+    const completeHeight = headingHeight + statementHeight + 7 + alternativesHeight + resolutionHeight;
+    const firstGroup = statement.find(group => group.height > 0);
+    const openingHeight = firstGroup?.image?.height ?? firstGroup?.text.blocks[0]?.height ?? 17;
+    ensure(completeHeight <= usableHeight ? completeHeight : headingHeight + openingHeight);
+
+    pdf.text(`${index + 1}.`, MARGIN, y + 12, 12, true, NAVY);
+    y += 20;
+    for (const line of codeLines) {
+      ensure(14);
+      pdf.text(line, MARGIN, y + 10, 8.5, false, "#52677b");
+      y += 14;
+    }
+    ensure(tagTop + 23);
+    for (const tag of tags) {
+      pdf.rect(tag.x, y + tag.top, tag.width, 14, "#dff5f7");
+      pdf.text(tag.label, tag.x + 6, y + tag.top + 10, 7, true, NAVY);
+    }
+    y += tagTop + 23;
+    for (const group of statement) {
+      if (group.image) {
+        ensure(group.image.height);
+        group.image.draw(MARGIN, y);
+        y += group.image.height;
+      }
+      drawBlocks(group.text, MARGIN, group.image ? "#52677b" : BODY);
     }
     y += 7;
-    for (let optionIndex = 0; optionIndex < question.options.length; optionIndex += 1) {
-      const option = question.options[optionIndex]; const optionStart = y; const optionWidth = PAGE_WIDTH - MARGIN * 2 - 29; const estimated = option.text ? estimatePdfRichTextHeight(option.text, optionWidth, 10) + 10 : 20; const keepWithResolution = optionIndex === question.options.length - 1 ? QUESTION_PDF_LAYOUT.resolutionSpaceHeight : 0; ensure(Math.min(estimated + (option.imageUrl ? QUESTION_PDF_LAYOUT.optionImageMaxHeight + 8 : 0) + keepWithResolution, CONTENT_BOTTOM - CONTENT_TOP));
-      pdf.text(`${option.label})`, MARGIN + 8, y + 10, 10, true, NAVY); await richText(option.text ?? "", MARGIN + 29, PAGE_WIDTH - MARGIN * 2 - 29, 10);
-      if (!option.text) y += 15; if (option.imageUrl) await drawQuestionImage(option.imageUrl, QUESTION_PDF_LAYOUT.optionImageMaxWidth, QUESTION_PDF_LAYOUT.optionImageMaxHeight, MARGIN + 29);
-      y = Math.max(y, optionStart + 18) + 6;
+
+    const optionsFitTogether = alternativesHeight <= usableHeight;
+    if (alternatives.length && optionsFitTogether) {
+      const withResolution = alternativesHeight + resolutionHeight;
+      ensure(withResolution <= usableHeight ? withResolution : alternativesHeight);
     }
-    if (!question.options.length) ensure(QUESTION_PDF_LAYOUT.resolutionSpaceHeight + 20);
-    // The last alternative preflights this area, preventing an orphaned
-    // "ESPAÇO PARA RESOLUÇÃO" at the top of a new page.
-    pdf.text("ESPAÇO PARA RESOLUÇÃO", MARGIN, y + 10, 7, true, "#52677b"); y += QUESTION_PDF_LAYOUT.resolutionSpaceHeight;
+    for (let optionIndex = 0; optionIndex < alternatives.length; optionIndex += 1) {
+      const option = alternatives[optionIndex];
+      const isLast = optionIndex === alternatives.length - 1;
+      const withResolution = option.height + resolutionHeight;
+      if (!optionsFitTogether && isLast && withResolution <= usableHeight) {
+        ensure(withResolution);
+      } else if (option.height <= usableHeight) {
+        ensure(option.height);
+      } else {
+        // An option taller than a full page may split across text blocks.
+        ensure(Math.max(18, option.text.blocks[0]?.height ?? 0));
+      }
+      pdf.text(`${option.label})`, MARGIN + 8, y + 10, 10, true, NAVY);
+      drawBlocks(option.text, MARGIN + 29);
+      if (!option.text.height) y += 15;
+      if (option.image) {
+        ensure(option.image.height);
+        option.image.draw(MARGIN + 29, y);
+        y += option.image.height;
+      }
+      y += option.padding;
+    }
+    ensure(resolutionHeight);
+    pdf.text("ESPAÇO PARA RESOLUÇÃO", MARGIN, y + 10, 7, true, "#52677b");
+    y += resolutionHeight;
   }
   footer();
   for (const columns of chunkAnswers(input.questions.map(question => question.correctOptionId), 5, 12)) {

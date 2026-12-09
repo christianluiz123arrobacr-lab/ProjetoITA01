@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { QUESTION_PDF_EXPORT_LIMIT, questionPdfFiltersSchema, questionRowMatchesPdfFilters } from "../shared/questionPdf";
 import { buildPdfFileName, buildPdfFilterSummary, chunkAnswers, fitPdfImage, getQuestionPdfTags, planQuestionPages, QUESTION_PDF_LAYOUT } from "../client/src/lib/questionPdfLayout";
-import { buildPdfLogoForm, buildVectorPdfTestDocument, estimatePdfRichTextHeight, getPdfMathVectorSize, isSafePdfMathSvg, latexToPdfText, measurePdfMath, splitPdfMathSegments, textWidth } from "../client/src/lib/questionPdfGenerator";
+import { buildPdfLogoForm, buildVectorPdfTestDocument, estimatePdfRichTextHeight, generateQuestionPdf, getPdfMathVectorSize, isSafePdfMathSvg, latexToPdfText, measurePdfMath, splitPdfMathSegments, textWidth } from "../client/src/lib/questionPdfGenerator";
 import { KATEX_RENDER_OPTIONS, MATH_MACROS, normalizeMathSource, renderMathToMathMl } from "../client/src/lib/mathRendering";
 import { buildQuestionRichContent, parseRichQuestionText } from "../client/src/lib/richQuestionContent";
 import type { Question } from "../client/src/types/question";
@@ -12,6 +12,71 @@ const row = { id: "1", publicada: true, disciplina: "fisica", conteudo: "Dinâmi
 const question: Question = { id: "1", subject: "fisica", topic: "Dinâmica", topics: ["Dinâmica"], subtopic: "Forças", institution: "ITA", year: 2026, exam: "ITA", statement: "Calcule $F=ma$", formula: "$$F=ma$$", imageUrl: "https://project.supabase.co/storage/v1/object/public/q/image.png", options: [{ id: "a", label: "A", text: "2 N", imageUrl: "https://project.supabase.co/a.png" }], correctOptionId: "a", difficulty: "medio" };
 
 describe("exportação de questões em PDF", () => {
+  it.each([
+    { imageHeight: 140, expected: ["AB", "CDE"] },
+    { imageHeight: 24, expected: ["ABCDE"] },
+  ])("agrupa alternativas pelos tamanhos reais no PDF ($imageHeight pt)", async ({ imageHeight, expected }) => {
+    let output: Blob | undefined;
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockImplementation(blob => {
+      output = blob;
+      return "blob:pdf-test";
+    });
+    try {
+      class PdfTestImage {
+        naturalWidth = 190;
+        naturalHeight = imageHeight;
+        onload?: () => void;
+        set src(url: string) {
+          if (url.endsWith("/enunciado.png")) this.naturalHeight = 180;
+          this.onload?.();
+        }
+      }
+      vi.stubGlobal("Image", PdfTestImage);
+      vi.stubGlobal("window", { location: { origin: "https://vetor.example" }, setTimeout: vi.fn() });
+      vi.stubGlobal("fetch", vi.fn(async () =>
+        new Response('<svg viewBox="0 0 512 512"><circle cx="256" cy="256" r="238" fill="#04284d"/></svg>'),
+      ));
+      vi.stubGlobal("document", {
+        body: { appendChild: vi.fn() },
+        createElement: (tag: string) => tag === "canvas" ? {
+          getContext: () => ({ fillRect: vi.fn(), drawImage: vi.fn() }),
+          toBlob: (callback: (blob: Blob) => void) => callback(new Blob(["test-image"])),
+        } : { click: vi.fn(), remove: vi.fn() },
+      });
+      const result = await generateQuestionPdf({
+        correlationId: "pdf-layout-test",
+        filterSummary: "Lista de teste",
+        questions: [{
+          ...question,
+          formula: undefined,
+          statement: "Compare os gráficos e selecione a alternativa correta.",
+          imageUrl: "/enunciado.png",
+          options: Array.from("ABCDE", label => ({
+            id: label.toLowerCase(), label, text: `Gráfico da alternativa ${label}.`, imageUrl: `/${label}.png`,
+          })),
+        }],
+      });
+      expect(result.pages).toBe(expected.length + 1); // incl. gabarito, sem página só de filtros
+      expect(output).toBeDefined();
+      const pdf = await output!.text();
+      const pages = Array.from(pdf.matchAll(/stream\n([^]*?)\nendstream/g), ([, stream]) => stream)
+        .filter(stream => stream.includes("(PROJETO VETOR)"));
+      const questionPages = pages.filter(stream => !stream.includes("(GABARITO)"));
+      expect(questionPages.map(stream =>
+        Array.from(stream.matchAll(/\(([A-E])\\\)\) Tj/g), match => match[1]).join(""),
+      )).toEqual(expected);
+      for (const [index, stream] of questionPages.entries()) {
+        const imageCount = Array.from(stream.matchAll(/\/Im\d+ Do/g)).length;
+        expect(imageCount).toBe(expected[index].length + (index === 0 ? 1 : 0));
+        for (const label of expected[index]) expect(stream).toContain(`alternativa ${label}.`);
+      }
+      expect(questionPages.findIndex(stream => /\(ESPA[^\n]*RESOLU[^\n]*\) Tj/.test(stream)))
+        .toBe(expected.length - 1);
+    } finally {
+      createObjectURL.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
   it("usa os filtros ativos", () => expect(questionRowMatchesPdfFilters(row, filters)).toBe(true));
   it("rejeita instituição fora do filtro", () => expect(questionRowMatchesPdfFilters({ ...row, instituição: "IME" }, filters)).toBe(false));
   it("considera resultados além da página visível", () => expect(Array.from({ length: 41 }, (_, i) => ({ ...row, id: String(i) })).filter(item => questionRowMatchesPdfFilters(item, filters))).toHaveLength(41));
@@ -170,13 +235,6 @@ describe("exportação de questões em PDF", () => {
     const plain = estimatePdfRichTextHeight("A alternativa contém somente texto comum.", 300, 10);
     const tall = estimatePdfRichTextHeight(String.raw`A alternativa contém $\sqrt{x^2+\frac{a}{b}}$ e continua depois.`, 300, 10);
     expect(tall).toBeGreaterThan(plain);
-  });
-
-  it("mantém o espaço de resolução com a última alternativa na paginação", () => {
-    const source = readFileSync(new URL("../client/src/lib/questionPdfGenerator.ts", import.meta.url), "utf8");
-    expect(source).toContain("keepWithResolution");
-    expect(source).toContain("minimumQuestionHeight");
-    expect(source).not.toContain('ensure(QUESTION_PDF_LAYOUT.resolutionSpaceHeight); pdf.text("ESPAÇO PARA RESOLUÇÃO"');
   });
 
   it("não duplica a anotação LaTeX incluída no MathML do KaTeX", () => {
