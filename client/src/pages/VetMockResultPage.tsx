@@ -1,3 +1,4 @@
+import HelpMenu from "@/components/layout/HelpMenu";
 import { useEffect, useMemo, useState } from "react";
 import { trpcClient } from "@/lib/trpcClient";
 import { Link } from "wouter";
@@ -378,7 +379,7 @@ export default function VetMockResultPage() {
   const ModeIcon = modeMeta.icon;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50 to-slate-50">
+    <div className="vet-theme theme-page min-h-screen bg-gradient-to-br from-slate-50 via-emerald-50 to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 dark:text-slate-100">
       <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-md border-b border-slate-200/50">
         <div className="container py-4 flex items-center gap-4">
           <Link href="/vet/simulado">
@@ -396,6 +397,7 @@ export default function VetMockResultPage() {
               Leitura do desempenho e impacto no seu plano
             </p>
           </div>
+          <HelpMenu className="ml-auto text-foreground" />
         </div>
       </header>
 
