@@ -125,6 +125,29 @@ describe("páginas públicas de questões", () => {
     expect(buildNotFoundHtml()).toContain("noindex,nofollow");
   });
 
+  it("propaga UTMs da questão pública somente para destinos internos previstos", () => {
+    const html = buildPublicQuestionHtml(toInitialPublicQuestion(row()));
+    const script = html.match(/<script>(\(\(\)=>\{const params=new URLSearchParams\(location.search\)[\s\S]*?)<\/script>/)?.[1];
+    expect(script).toBeTruthy();
+    const origin = PUBLIC_SITE_ORIGIN;
+    const search = "?utm_source=instagram&utm_medium=paid_social&utm_campaign=pv_dez_2026&utm_content=enem&token=private";
+    const links = [
+      { href: origin + "/cadastro" },
+      { href: origin + "/planos" },
+      { href: origin + "/questoes/outro-exemplo" },
+      { href: "https://external.example/cadastro" },
+      { href: origin + "/admin" },
+    ];
+    new Function("location", "document", script!)({ origin, search }, { querySelectorAll: () => links });
+    const signup = new URL(links[0].href, origin);
+    expect(signup.searchParams.get("utm_content")).toBe("enem");
+    expect(signup.searchParams.get("returnTo")).toBe("/planos?" + search.slice(1).split("&token=")[0]);
+    expect(signup.searchParams.has("token")).toBe(false);
+    expect(links[1].href).toContain("utm_content=enem");
+    expect(links[2].href).toContain("utm_content=enem");
+    expect(links[3].href).toBe("https://external.example/cadastro");
+    expect(links[4].href).toBe(origin + "/admin");
+  });
   it("sitemap contém somente origem canônica e entradas recebidas do filtro seguro", () => {
     const xml = buildSitemapXml([{ slug: row().public_slug, lastmod: "2026-08-12T10:00:00Z" }]);
     expect(xml).toContain(`${PUBLIC_SITE_ORIGIN}/questoes/${row().public_slug}`);

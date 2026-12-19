@@ -1,3 +1,5 @@
+import { landingCampaignSchema } from "../shared/landingCampaign.js";
+import { getLandingSummary, getLandingExample } from "./landingSummary.js";
 import { referralRouter, registerReferralAttribution, referralCodeSchema } from "./billing/referralService.js";
 import { planDurationsRouter } from "./billing/planDurations.js";
 import { affiliatesRouter } from "./billing/affiliates.js";
@@ -299,6 +301,8 @@ function getBillingPlanSlugCandidates(slug: string) {
 }
 
 export const appRouter = router({
+  landingSummary: publicProcedure.query(() => getLandingSummary()),
+  landingExample: publicProcedure.query(() => getLandingExample()),
   googleDrive: router({
     status: protectedProcedure.query(({ ctx }) => googleDriveStatus(ctx.user.id)),
     connectUrl: protectedProcedure.query(({ ctx }) => ({ url: createGoogleDriveConnectUrl(ctx.user.id, ctx.res) })),
@@ -361,6 +365,7 @@ export const appRouter = router({
       .input(
         z.object({
           referralCode: referralCodeSchema,
+          acquisitionCampaign: landingCampaignSchema.optional(),
           nome: z.string().min(2, "Nome muito curto"),
           telefone: z.string().min(8, "Digite um telefone válido"),
           billingWhatsappOptIn: z.boolean().optional().default(false),
@@ -393,6 +398,7 @@ export const appRouter = router({
           // establish a session immediately and continue to plan selection.
           // This confirms identity only; subscription access remains guarded.
           email_confirm: true,
+          ...(input.acquisitionCampaign ? { app_metadata: { acquisition_campaign: input.acquisitionCampaign } } : {}),
           user_metadata: {
             nome,
             telefone,

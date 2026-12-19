@@ -1,3 +1,4 @@
+import { registrationCampaign } from "@/lib/campaignLinks";
 import { checkoutReturn } from "@/lib/checkoutReturn";
 import { clearReferralHint, getReferralHint } from "@/lib/referralHint";
 import { type FormEvent, useEffect, useState } from "react";
@@ -105,6 +106,7 @@ export default function RegisterPage() {
 
       const registration = await registerMutation.mutateAsync({
         referralCode,
+        acquisitionCampaign: registrationCampaign(window.location.search),
         nome: nomeTrimmed,
         telefone: telefoneTrimmed,
         email: emailTrimmed,

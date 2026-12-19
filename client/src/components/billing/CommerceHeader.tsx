@@ -1,3 +1,4 @@
+import { campaignLink } from "@/lib/campaignLinks";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Moon, Sun } from "lucide-react";
 import HelpMenu from "@/components/layout/HelpMenu";
@@ -9,7 +10,10 @@ export default function CommerceHeader() {
         aria-label="Navegação da conta"
         className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3"
       >
-        <a href="/planos" className="flex items-center gap-2 font-bold">
+        <a
+          href={campaignLink("/planos", window.location.search)}
+          className="flex items-center gap-2 font-bold"
+        >
           <img src="/brand/projeto-vetor-logo.svg" alt="" className="h-8 w-8" />
           Projeto Vetor
         </a>

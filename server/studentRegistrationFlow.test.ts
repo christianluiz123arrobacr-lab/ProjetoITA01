@@ -58,7 +58,7 @@ describe("cadastro automático do aluno", () => {
   it("entra com a conta recém-criada antes de abrir os planos", () => {
     const mutation = registerPage.indexOf("registerMutation.mutateAsync");
     const signIn = registerPage.indexOf("supabase.auth.signInWithPassword", mutation);
-    const plans = registerPage.indexOf('navigate("/planos")', signIn);
+    const plans = registerPage.indexOf("navigate(returnTo)", signIn);
 
     expect(mutation).toBeGreaterThan(-1);
     expect(signIn).toBeGreaterThan(mutation);

@@ -258,7 +258,7 @@ export default function LoginPage() {
               </div>
 
               <div className="mt-4 text-center">
-                <Link href="/planos">
+                <Link href={returnTo.startsWith("/planos") ? returnTo : "/planos"}>
                   <a className="text-xs font-bold text-muted-foreground transition hover:text-foreground">
                     Ver planos disponíveis
                   </a>
